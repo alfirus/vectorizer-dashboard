@@ -4,3 +4,6 @@ node_modules/
 .env.local
 # Generated type-incremental cache (build artifact, never commit).
 tsconfig.tsbuildinfo
+# Playwright smoke-trial output (never commit).
+test-results/
+playwright-report/

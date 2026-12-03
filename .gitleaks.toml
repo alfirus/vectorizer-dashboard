@@ -1,0 +1,12 @@
+# Gitleaks config: default rules are preserved (no [[rules]] sections below —
+# gitleaks falls back to its embedded default rule set), plus a global
+# allowlist for generated/dependency directories that must never be scanned.
+# Fingerprint-specific ignores (if any appear) go in .gitleaksignore.
+
+[allow]
+paths = [
+  '''.next/''',
+  '''test-results/''',
+  '''playwright-report/''',
+  '''node_modules/''',
+]
