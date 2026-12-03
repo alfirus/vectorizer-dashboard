@@ -1,12 +1,16 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { checkAuth } from "@/lib/auth";
 
 const VECTORIZER_URL = process.env.VECTORIZER_URL || "http://localhost:8091";
-const API_KEY = process.env.VECTORIZER_API_KEY || "vectorizer-local-key";
+const API_KEY = process.env.VECTORIZER_API_KEY || "";
 
 const headers = {
   "Content-Type": "application/json",
   "X-API-Key": API_KEY,
   "X-Source": "dashboard",
+  // P1-6 (R2 V3/C6): X-Agent: dashboard — activity reads /usage + /metrics,
+  // which are usage-tracked and 400 without X-Agent under REQUIRE_X_AGENT=true.
+  "X-Agent": "dashboard",
 };
 
 async function fetchJSON<T>(path: string): Promise<T> {
@@ -33,7 +37,14 @@ function parseMetrics(text: string) {
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const verdict = checkAuth(req);
+  if (verdict !== "ok") {
+    return NextResponse.json(
+      { error: verdict === "misconfigured" ? "server misconfigured: DASHBOARD_AUTH_TOKEN is not set" : "unauthorized" },
+      { status: verdict === "misconfigured" ? 503 : 401 }
+    );
+  }
   try {
     // Fetch all data in parallel
     const [healthRes, metricsRes, workspacesRes, sessionsRes, webhooksRes, keysRes] = await Promise.allSettled([
