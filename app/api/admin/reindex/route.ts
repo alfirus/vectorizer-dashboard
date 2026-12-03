@@ -20,6 +20,9 @@ const PY = process.env.REINDEX_PYTHON || "python3";
 const SCRIPT_DIR_OVERRIDE = process.env.REINDEX_SCRIPT_DIR || "";
 
 // D7: workspace names are single path segments — validated before spawn.
+// Single regex keeps the D6 hardening contract (VALID_WS charset + 64-char
+// cap, mirror of vectorizer models.ValidateResourceName): applied to the
+// resolved workspace in BOTH JSON and SSE paths before any spawn.
 const WORKSPACE_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 // D8: single-flight guard — one reindex at a time (each run holds Python
@@ -36,18 +39,32 @@ function authFailed(req: NextRequest) {
 }
 
 function scriptCandidates(workspace: string | undefined): { vault: string[]; graph: string[] } {
-  const ws = workspace && WORKSPACE_RE.test(workspace) ? workspace : "maisarah";
+  // D6 (ported from p2-integration): workspace-parameterized candidates
+  // first. The maisarah legacy fallback applies ONLY when no workspace was
+  // given or it is a legacy name — a valid non-legacy workspace with no
+  // script must report unavailable, never silently reindex maisarah.
+  // (validateParams guarantees workspace is undefined-or-valid here.)
+  const ws = workspace && WORKSPACE_RE.test(workspace) ? workspace : undefined;
+  const legacy = !ws || ws === "maisarah" || ws === "family";
   const vault = [
     ...(SCRIPT_DIR_OVERRIDE ? [`${SCRIPT_DIR_OVERRIDE}/vault_index.py`] : []),
-    `${VAULT_ROOT}/${ws}/vault/00-index/vault_index.py`,
-    `${VAULT_ROOT}/maisarah/vault/00-index/vault_index.py`,
-    "C:/Users/alfir/SynologyDrive/ai/maisarah/vault/00-index/vault_index.py",
+    ...(ws ? [`${VAULT_ROOT}/${ws}/vault/00-index/vault_index.py`] : []),
+    ...(legacy
+      ? [
+          `${VAULT_ROOT}/maisarah/vault/00-index/vault_index.py`,
+          "C:/Users/alfir/SynologyDrive/ai/maisarah/vault/00-index/vault_index.py",
+        ]
+      : []),
   ];
   const graph = [
     ...(SCRIPT_DIR_OVERRIDE ? [`${SCRIPT_DIR_OVERRIDE}/graph_build.py`] : []),
-    `${VAULT_ROOT}/${ws}/vault/00-index/graph_build.py`,
-    `${VAULT_ROOT}/maisarah/vault/00-index/graph_build.py`,
-    "C:/Users/alfir/SynologyDrive/ai/maisarah/vault/00-index/graph_build.py",
+    ...(ws ? [`${VAULT_ROOT}/${ws}/vault/00-index/graph_build.py`] : []),
+    ...(legacy
+      ? [
+          `${VAULT_ROOT}/maisarah/vault/00-index/graph_build.py`,
+          "C:/Users/alfir/SynologyDrive/ai/maisarah/vault/00-index/graph_build.py",
+        ]
+      : []),
   ];
   return { vault, graph };
 }
@@ -133,6 +150,9 @@ export async function POST(request: NextRequest) {
     let graphErr = "";
     if (!dryRun && existsSync(graph) && !request.signal.aborted) {
       try {
+        // graph_build.py accepts no CLI args (vault path is internal to the
+        // script), so it is invoked bare — with the client abort signal
+        // threaded in so a disconnect kills the child (D8).
         const g = await execFileAsync(PY, [graph], {
           timeout: 60_000,
           maxBuffer: 2 * 1024 * 1024,
@@ -248,6 +268,7 @@ function streamReindex(
           send("phase", { phase: "graph", message: "Rebuilding knowledge graph..." });
           send("progress", { phase: "graph", percent: -1, message: "Building graph..." });
 
+          // NOTE: graph_build.py accepts no CLI args (see JSON path above).
           await runScript(PY, [graph], 60_000, (line) => {
             if (aborted) return;
             send("log", { message: line });
