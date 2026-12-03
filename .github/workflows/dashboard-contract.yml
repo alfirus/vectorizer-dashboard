@@ -1,0 +1,22 @@
+# Dashboard contract gate (P2-4 mirror of vectorizer openapi-contract).
+# Spins the vectorizer stub and runs every dashboard-used route against it:
+# a shape change without a spec update fails CI here AND in the vectorizer
+# repo (vectorizer/.github/workflows/openapi-contract.yml keeps the stub's
+# shapes honest via docs/openapi.yaml).
+name: dashboard-contract
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run contract tests (stub + path guard + compat matrix)
+        run: node --test "tests/contract/*.test.mjs"

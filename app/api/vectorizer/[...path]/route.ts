@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkAuth } from "@/lib/auth";
+import { buildVectorizerUrl, sanitizeVectorizerPath } from "@/lib/vectorizer-path";
 
 const VECTORIZER_URL = process.env.VECTORIZER_URL || "http://localhost:8091";
 const API_KEY = process.env.VECTORIZER_API_KEY || "";
@@ -57,6 +58,17 @@ async function proxyRequest(req: NextRequest, path: string[]) {
   const denied = authFailed(req);
   if (denied) return denied;
 
+  // P2-4 (D5): shared path sanitizer — rejects `..`, absolute/encoded
+  // separators, and empties with a 400 before anything is forwarded.
+  // Kept alongside the SEG charset check + method+path allowlist below
+  // (P2-1/P2-3 hardening): both layers must pass.
+  try {
+    sanitizeVectorizerPath(path);
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "Invalid vectorizer path";
+    return NextResponse.json({ error: msg }, { status: 400 });
+  }
+
   for (const seg of path) {
     if (!SEG.test(seg) || seg === "." || seg === "..") {
       return NextResponse.json({ error: "bad path" }, { status: 400 });
@@ -71,7 +83,7 @@ async function proxyRequest(req: NextRequest, path: string[]) {
   }
 
   const url = new URL(req.url);
-  const targetUrl = `${VECTORIZER_URL}/api/v1/${targetPath}${url.search}`;
+  const targetUrl = buildVectorizerUrl(VECTORIZER_URL, targetPath, url.search);
 
   const headers: Record<string, string> = {
     "Content-Type": req.headers.get("content-type") || "application/json",

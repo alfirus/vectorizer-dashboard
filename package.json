@@ -6,6 +6,7 @@
     "dev": "next dev -p 8092",
     "build": "next build",
     "type-check": "tsc --noEmit",
+    "test:contract": "node --test \"tests/contract/*.test.mjs\"",
     "start": "next start -p 8092",
     "typecheck": "tsc --noEmit",
     "smoke": "playwright test"
