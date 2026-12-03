@@ -1,0 +1,5 @@
+# gitleaks fingerprint allowlist — currently EMPTY (2026-12-03: tree scans
+# clean, no placeholders trip the default rules on this repo).
+# Tree-scan bar: history predates the bar and is out of scope (owner waived
+# rotation/scrub 2026-12-03). Append `<path>:<rule>:<line>` fingerprints here
+# only for verified non-secrets (placeholder examples, test fixtures).
