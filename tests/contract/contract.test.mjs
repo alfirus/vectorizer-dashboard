@@ -158,16 +158,13 @@ describe("usage + activity pages", () => {
     assert.equal(status, 200);
     assert.ok(Array.isArray(data.days));
   });
-  it("sessions / webhooks / keys shapes", async () => {
+  it("sessions / webhooks shapes (keys removed backend-side, P0 V1 #8)", async () => {
     const sess = await get("/sessions?workspace_id=ws1");
     assert.equal(sess.status, 200);
     assert.ok(Array.isArray(sess.data.sessions));
     const wh = await get("/webhooks");
     assert.equal(wh.status, 200);
     assert.ok(Array.isArray(wh.data.endpoints));
-    const keys = await get("/keys");
-    assert.equal(keys.status, 200);
-    assert.ok(Array.isArray(keys.data.keys));
   });
   it("brain endpoints report 503-with-error when disabled", async () => {
     const { status, data } = await post("/brain/ask", { question: "q" });

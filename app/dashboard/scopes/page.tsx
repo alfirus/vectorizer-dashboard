@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
 import {
-  listWorkspaces, listScopes, createScope, getScopeStatus, listKeys, createKey,
-  decodeJwtPayload, maskSecret, normalizeScope, type ScopeSummary,
-  type ScopeStatus, type ScopeKey, type SimpleWorkspace, type JwtClaims,
+  listWorkspaces, listScopes, createScope, getScopeStatus,
+  decodeJwtPayload, normalizeScope, type ScopeSummary,
+  type ScopeStatus, type SimpleWorkspace, type JwtClaims,
 } from "@/lib/scopes";
 import {
-  KeyRound, Plus, RefreshCw, ShieldCheck, Copy, Check, X,
+  Plus, RefreshCw, ShieldCheck,
   AlertTriangle, Fingerprint, Users,
 } from "lucide-react";
 
@@ -44,17 +44,11 @@ export default function ScopesPage() {
   const [banner, setBanner] = useState<string | null>(null);
 
   const [scopes, setScopes] = useState<ScopeSummary[]>([]);
-  const [keys, setKeys] = useState<ScopeKey[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const [scopeName, setScopeName] = useState("");
   const [scopeSessions, setScopeSessions] = useState("");
   const [mintingScope, setMintingScope] = useState(false);
-
-  const [keyName, setKeyName] = useState("");
-  const [mintingKey, setMintingKey] = useState(false);
-  const [mintedOnce, setMintedOnce] = useState<{ id: string; prefix: string } | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ScopeStatus | null>(null);
@@ -68,9 +62,7 @@ export default function ScopesPage() {
     setRefreshing(true);
     setBanner(null);
     try {
-      const [s, k] = await Promise.all([listScopes(id), listKeys(id)]);
-      setScopes(s);
-      setKeys(k);
+      setScopes(await listScopes(id));
     } catch (e) {
       setBanner(e instanceof Error ? e.message : "Failed to load scopes");
     } finally {
@@ -108,39 +100,6 @@ export default function ScopesPage() {
     }
   };
 
-  const handleMintKey = async () => {
-    if (!wsId) return;
-    setMintingKey(true);
-    setBanner(null);
-    try {
-      const k = await createKey(wsId, keyName.trim() || undefined);
-      // Full secret lives in state ONLY until dismissed — never logged.
-      setMintedOnce({ id: k.id, prefix: k.prefix });
-      setCopied(false);
-      setKeyName("");
-      if (k.id) setKeys((prev) => [...prev, { ...k, id: k.prefix || maskSecret(k.id) }]);
-    } catch (e) {
-      setBanner(e instanceof Error ? e.message : "Failed to mint key");
-    } finally {
-      setMintingKey(false);
-    }
-  };
-
-  const copyMinted = async () => {
-    if (!mintedOnce) return;
-    try {
-      await navigator.clipboard.writeText(mintedOnce.id);
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = mintedOnce.id;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-    }
-    setCopied(true);
-  };
-
   const openDetail = async (id: string) => {
     if (detailId === id) { setDetailId(null); setDetail(null); return; }
     setDetailId(id);
@@ -160,7 +119,7 @@ export default function ScopesPage() {
     <div className="space-y-4 animate-fadeIn">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-          <KeyRound className="w-5 h-5 text-primary" /> Scopes &amp; Keys
+          <Users className="w-5 h-5 text-primary" /> Scopes
         </h1>
         <div className="flex items-center gap-2">
           <select
@@ -190,36 +149,16 @@ export default function ScopesPage() {
         </div>
       )}
 
-      {mintedOnce && (
-        <div className="bg-success/10 border border-success/30 rounded-2xl p-4 shadow-card">
-          <div className="text-sm font-semibold text-success flex items-center gap-2 mb-1">
-            <ShieldCheck className="w-4 h-4" /> Key minted — copy it now
-          </div>
-          <div className="text-[11px] text-muted mb-2">The full secret is shown exactly once and never again. List views show only the masked prefix.</div>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 min-w-0 truncate bg-background border border-border rounded-xl px-3 py-2.5 text-sm font-mono">{mintedOnce.id}</code>
-            <button onClick={copyMinted} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold shrink-0">
-              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />} {copied ? "Copied" : "Copy"}
-            </button>
-            <button onClick={() => setMintedOnce(null)} aria-label="Dismiss secret" className="w-10 h-10 rounded-xl bg-card border border-border flex items-center justify-center shrink-0">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
       {!loading && !banner && workspaces.length === 0 && (
         <div className="bg-card border border-border rounded-xl px-4 py-3 text-xs text-muted">
-          No workspaces on this vectorizer yet — create one from the Workspaces page, then mint scopes and keys here.
+          No workspaces on this vectorizer yet — create one from the Workspaces page, then mint scopes here.
         </div>
       )}
 
       {loading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          {[1, 2].map((i) => <div key={i} className="h-48 bg-card border border-border rounded-2xl animate-pulse" />)}
-        </div>
+        <div className="h-48 bg-card border border-border rounded-2xl animate-pulse" />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div>
           {/* Scopes */}
           <section className="bg-card border border-border rounded-2xl p-4 shadow-card">
             <h2 className="text-sm font-bold flex items-center gap-2 mb-1"><Users className="w-4 h-4 text-primary" /> Scopes</h2>
@@ -280,41 +219,6 @@ export default function ScopesPage() {
                         ) : null}
                       </div>
                     )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {/* Keys */}
-          <section className="bg-card border border-border rounded-2xl p-4 shadow-card">
-            <h2 className="text-sm font-bold flex items-center gap-2 mb-1"><KeyRound className="w-4 h-4 text-primary" /> API keys</h2>
-            <p className="text-[11px] text-muted mb-3">Workspace-scoped keys for <span className="font-mono">{wsId || "—"}</span>. Full secret shown once at mint; lists are masked.</p>
-            <div className="flex gap-2 mb-3">
-              <input
-                value={keyName} onChange={(e) => setKeyName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleMintKey()}
-                placeholder="Key label (optional)…" aria-label="Key label"
-                className="flex-1 min-w-0 bg-background border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary"
-              />
-              <button onClick={handleMintKey} disabled={mintingKey || !wsId}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold disabled:opacity-50 shrink-0">
-                <Plus className="w-4 h-4" /> {mintingKey ? "…" : "Mint"}
-              </button>
-            </div>
-            {keys.length === 0 ? (
-              <div className="border border-dashed border-border rounded-xl p-6 text-center text-xs text-muted">No keys yet — mint the first one above.</div>
-            ) : (
-              <ul className="space-y-2">
-                {keys.map((k, i) => (
-                  <li key={`${k.id}-${i}`} className="rounded-xl bg-surface border border-border px-3 py-2.5 flex items-center gap-2.5">
-                    <KeyRound className="w-4 h-4 text-muted shrink-0" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-mono truncate">{maskSecret(k.id)}</span>
-                      <span className="block text-[11px] text-muted font-mono truncate">
-                        {k.workspace_id}{k.created_at ? ` · ${new Date(k.created_at).toLocaleDateString()}` : ""}
-                      </span>
-                    </span>
                   </li>
                 ))}
               </ul>

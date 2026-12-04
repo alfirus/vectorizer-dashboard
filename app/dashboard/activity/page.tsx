@@ -3,7 +3,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import type { ActivityData } from "@/lib/types";
 import {
   Activity, Heart, Zap, MessageSquare, Search, AlertTriangle,
-  Database, Users, Webhook, Key, Clock, RefreshCw, TrendingUp,
+  Database, Users, Webhook, Clock, RefreshCw, TrendingUp,
   Circle, ArrowUpRight, Server
 } from "lucide-react";
 import { BarChart, Bar, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
@@ -140,7 +140,6 @@ export default function ActivityPage() {
   const msgs = data?.recentMessages || [];
   const sessions = data?.sessions || [];
   const webhooks = data?.webhooks || [];
-  const keys = data?.apiKeys || [];
   const isHealthy = health?.status === "ok" && health?.chromadb === "ok";
 
   // Build workspace bar chart data
@@ -356,7 +355,6 @@ export default function ActivityPage() {
           <div className="mt-4 pt-3 border-t border-border">
             <div className="text-xs text-muted space-y-1">
               <div className="flex items-center gap-2"><Webhook className="w-3 h-3" /> Webhooks: {webhooks.length}</div>
-              <div className="flex items-center gap-2"><Key className="w-3 h-3" /> API Keys: {keys.length}</div>
               <div className="flex items-center gap-2"><Users className="w-3 h-3" /> Sessions: {sessions.length}</div>
             </div>
           </div>

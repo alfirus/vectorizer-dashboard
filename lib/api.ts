@@ -11,7 +11,6 @@ import type {
   Metrics,
   Session,
   Webhook,
-  ApiKey,
   ActivityData,
 } from "./types";
 import { apiFetch } from "./auth";
@@ -368,11 +367,6 @@ export async function getWebhooks(): Promise<{ webhooks: Webhook[] }> {
   return res.json();
 }
 
-export async function getApiKeys(): Promise<{ keys: ApiKey[] }> {
-  const res = await apiFetch(`${PROXY}/keys`, { headers: jsonHeaders });
-  return res.json();
-}
-
 /** Get all recent messages across all workspaces (for activity feed) */
 export async function getRecentMessages(limit = 20): Promise<{ messages: import("./types").Message[] }> {
   // Fetch from all workspaces in parallel
@@ -399,13 +393,12 @@ export async function getRecentMessages(limit = 20): Promise<{ messages: import(
 
 /** Aggregate all activity data in one call (for the activity page) */
 export async function getActivity(): Promise<ActivityData> {
-  const [health, metricsText, workspacesData, sessionsData, webhooksData, keysData] = await Promise.all([
+  const [health, metricsText, workspacesData, sessionsData, webhooksData] = await Promise.all([
     getHealth(),
     apiFetch(`${PROXY}/metrics`).then(r => r.text()),
     getWorkspaces(),
     getSessions().catch(() => ({ sessions: [] as Session[] })),
     getWebhooks().catch(() => ({ webhooks: [] as Webhook[] })),
-    getApiKeys().catch(() => ({ keys: [] as ApiKey[] })),
   ]);
 
   const metrics = parseMetrics(metricsText);
@@ -433,7 +426,6 @@ export async function getActivity(): Promise<ActivityData> {
     recentMessages: allMessages.slice(0, 30),
     sessions: sessionsData.sessions || [],
     webhooks: webhooksData.webhooks || [],
-    apiKeys: keysData.keys || [],
     timestamp: new Date().toISOString(),
   };
 }

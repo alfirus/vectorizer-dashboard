@@ -1,19 +1,18 @@
-// Scopes + keys manager API helpers (P2 scopes page).
+// Scopes manager API helpers (P2 scopes page).
 //
 // All calls go through the Next.js proxy (`/api/vectorizer/*`) so the
 // API key stays server-side. Shapes below match
-// `internal/handlers/scopes.go` and `internal/handlers/keys.go` exactly:
+// `internal/handlers/scopes.go` exactly:
 //   Create scope: POST /workspaces/:id/scopes  {name[, id][, sessions[]]}
 //               -> 201 {id, sessions}
 //   List scopes:  GET  /workspaces/:id/scopes  -> {scopes: [...]}
 //   Scope detail: GET  .../scopes/:sid          -> scope doc
 //   Scope status: GET  .../scopes/:sid/status   -> {scope, session_count, sessions}
 //   Scope sess:   GET  .../scopes/:sid/sessions -> {sessions: [...]}
-//   Keys:         GET|POST /workspaces/:id/keys -> {keys:[...]} / 201 key
-//   Key create body: {workspace_id?, name?} (both optional; workspace_id
-//   falls back to the :id path param, then "default").
-//   Key create returns {id, workspace_id, prefix, created_at} where `id`
-//   is the FULL secret (`sk_<hex>`) shown exactly once at mint time.
+//
+// NOTE: workspace API keys were removed backend-side (P0 V1 #8 —
+// the keys handler module was deleted, issuance never verified); there is
+// intentionally no keys caller left in this file.
 
 const PROXY = "/api/vectorizer";
 
@@ -32,15 +31,6 @@ export interface ScopeStatus {
   session_count: number;
   sessions: string[];
 }
-
-export interface ScopeKey {
-  id: string;
-  workspace_id: string;
-  prefix: string;
-  created_at: string;
-}
-
-export interface MintedKey extends ScopeKey {}
 
 /** Display-only JWT claims (security.Claims: w/p/ad). No verification. */
 export interface JwtClaims {
@@ -73,12 +63,6 @@ export function decodeJwtPayload(token: string): JwtClaims | null {
   } catch {
     return null;
   }
-}
-
-/** Mask a secret for list views: `sk_abc123…` (prefix only). */
-export function maskSecret(secret: string): string {
-  if (!secret) return "—";
-  return secret.length <= 10 ? secret.slice(0, 4) + "…" : secret.slice(0, 10) + "…";
 }
 
 /** Normalize one raw scope entry from List/Get into ScopeSummary. */
@@ -215,42 +199,5 @@ export async function getScopeStatus(workspaceId: string, scopeId: string): Prom
     scope: typeof data.scope === "string" ? data.scope : scopeId,
     session_count: typeof data.session_count === "number" ? data.session_count : sessions.length,
     sessions,
-  };
-}
-
-export async function listKeys(workspaceId: string): Promise<ScopeKey[]> {
-  let res: Response;
-  try {
-    res = await fetch(`${PROXY}/workspaces/${encodeURIComponent(workspaceId)}/keys`, { headers: jsonHeaders });
-  } catch {
-    throw new Error(bannerFor(null));
-  }
-  const { data } = await parseOrThrow(res, "list keys");
-  const raw = Array.isArray(data.keys) ? data.keys : [];
-  return (raw as Record<string, unknown>[]).map((k) => ({
-    id: typeof k.id === "string" ? k.id : "",
-    workspace_id: typeof k.workspace_id === "string" ? k.workspace_id : workspaceId,
-    prefix: typeof k.prefix === "string" ? k.prefix : maskSecret(typeof k.id === "string" ? k.id : ""),
-    created_at: typeof k.created_at === "string" ? k.created_at : "",
-  }));
-}
-
-export async function createKey(workspaceId: string, name?: string): Promise<MintedKey> {
-  let res: Response;
-  try {
-    res = await fetch(`${PROXY}/workspaces/${encodeURIComponent(workspaceId)}/keys`, {
-      method: "POST",
-      headers: jsonHeaders,
-      body: JSON.stringify(name ? { workspace_id: workspaceId, name } : { workspace_id: workspaceId }),
-    });
-  } catch {
-    throw new Error(bannerFor(null));
-  }
-  const { data } = await parseOrThrow(res, "create key");
-  return {
-    id: typeof data.id === "string" ? data.id : "",
-    workspace_id: typeof data.workspace_id === "string" ? data.workspace_id : workspaceId,
-    prefix: typeof data.prefix === "string" ? data.prefix : "",
-    created_at: typeof data.created_at === "string" ? data.created_at : "",
   };
 }

@@ -39,7 +39,6 @@ const ALLOWLIST: AllowEntry[] = [
   { method: "GET", re: /^metrics$/ },
   { method: "GET", re: /^sessions$/ },
   { method: "GET", re: /^webhooks$/ },
-  { method: "GET", re: /^keys$/ },
   { method: "GET", re: /^code\/callers$/ },
   { method: "GET", re: /^conclusions\/stale$/ },
   { method: "GET", re: /^conclusions\/trace$/ },

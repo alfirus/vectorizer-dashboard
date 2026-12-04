@@ -47,13 +47,15 @@ export async function GET(req: NextRequest) {
   }
   try {
     // Fetch all data in parallel
-    const [healthRes, metricsRes, workspacesRes, sessionsRes, webhooksRes, keysRes] = await Promise.allSettled([
+    // NOTE: workspace API keys were removed backend-side (P0 V1 #8), so no
+    // keys fetch here — the activity aggregate covers health/metrics/
+    // workspaces/sessions/webhooks only.
+    const [healthRes, metricsRes, workspacesRes, sessionsRes, webhooksRes] = await Promise.allSettled([
       fetchJSON<any>("/api/v1/health"),
       fetch(`${VECTORIZER_URL}/api/v1/metrics`, { headers, cache: "no-store" }).then(r => r.text()),
       fetchJSON<{ workspaces: any[] }>("/api/v1/workspaces"),
       fetchJSON<{ sessions: any[] }>("/api/v1/sessions").catch(() => ({ sessions: [] })),
       fetchJSON<{ webhooks: any[] }>("/api/v1/webhooks").catch(() => ({ webhooks: [] })),
-      fetchJSON<{ keys: any[] }>("/api/v1/keys").catch(() => ({ keys: [] })),
     ]);
 
     const health = healthRes.status === "fulfilled" ? healthRes.value : { status: "error", chromadb: "unknown", embedding_model: "unknown", llm_enabled: false, name: "unknown", version: "0" };
@@ -61,7 +63,6 @@ export async function GET(req: NextRequest) {
     const workspaces = workspacesRes.status === "fulfilled" ? (workspacesRes.value.workspaces || []) : [];
     const sessions = sessionsRes.status === "fulfilled" ? (sessionsRes.value.sessions || []) : [];
     const webhooks = webhooksRes.status === "fulfilled" ? (webhooksRes.value.webhooks || []) : [];
-    const apiKeys = keysRes.status === "fulfilled" ? (keysRes.value.keys || []) : [];
 
     // Fetch recent messages from all workspaces (last 5 per workspace)
     const allMessages: any[] = [];
@@ -97,7 +98,6 @@ export async function GET(req: NextRequest) {
       recentMessages: allMessages.slice(0, 30),
       sessions,
       webhooks,
-      apiKeys,
       timestamp: new Date().toISOString(),
     });
   } catch (err: any) {
