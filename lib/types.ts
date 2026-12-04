@@ -90,13 +90,6 @@ export interface Webhook {
   workspace_id?: string;
 }
 
-export interface ApiKey {
-  id: string;
-  key: string;
-  created_at: string;
-  workspace_id?: string;
-}
-
 export interface ActivityData {
   health: HealthResponse;
   metrics: Metrics;
@@ -104,7 +97,6 @@ export interface ActivityData {
   recentMessages: Message[];
   sessions: Session[];
   webhooks: Webhook[];
-  apiKeys: ApiKey[];
   timestamp: string;
 }
 
